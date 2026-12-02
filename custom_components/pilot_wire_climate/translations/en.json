@@ -12,7 +12,8 @@
           "power": "Power Sensor",
           "additional_modes": "Additional Modes",
           "power_threshold": "Power Threshold",
-          "default_preset": "Default preset"
+          "default_preset": "Default preset",
+          "restore_last_preset": "Turn on in the last preset"
         },
         "data_description": {
           "presets": "Select entity used to control the presets.",
@@ -21,7 +22,8 @@
           "power": "Power sensor used to monitor heater activity.",
           "additional_modes": "Enable additional modes (Comfort -1 °C and Comfort -2 °C).",
           "power_threshold": "Power threshold above which the heater is considered to be heating.",
-          "default_preset": "Default power-on preset"
+          "default_preset": "Default power-on preset",
+          "restore_last_preset": "Turn on in the preset used before turning off, instead of the default preset."
         },
         "sections": {
           "setpoints": {
@@ -53,7 +55,8 @@
           "power": "Power Sensor",
           "additional_modes": "Additional Modes",
           "power_threshold": "Power Threshold",
-          "default_preset": "Default preset"
+          "default_preset": "Default preset",
+          "restore_last_preset": "Turn on in the last preset"
         },
         "data_description": {
           "presets": "Select entity used to control the presets.",
@@ -62,7 +65,8 @@
           "power": "Power sensor used to monitor heater activity.",
           "additional_modes": "Enable additional modes (Comfort -1 °C and Comfort -2 °C).",
           "power_threshold": "Power threshold above which the heater is considered to be heating.",
-          "default_preset": "Default power-on preset"
+          "default_preset": "Default power-on preset",
+          "restore_last_preset": "Turn on in the preset used before turning off, instead of the default preset."
         },
         "sections": {
           "setpoints": {

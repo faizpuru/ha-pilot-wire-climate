@@ -8,14 +8,14 @@ This Home Assistant integration simplifies the setup of pilot wire modules for h
 
 ### Key Features
 - Converts `select` and `power` entities into a single `climate` entity.
-- Utilizes the `select` entity to adjust the pilot wire preset modes.
+- Utilizes a `select` or `input_select` entity to adjust the pilot wire preset modes.
 - Uses the `power` entity to detect whether the heating is on or off.
 - Configurable power threshold to determine heating state.
-- Configurable default power on preset.
+- Configurable default power on preset, or turn on in the last preset used.
 - Optional support for temperature and humidity `sensor` entities.
 
 ### Compatibility
-The integration is compatible with the following devices or any climate manageable with a select entity :
+The integration is compatible with the following devices or any heater controlled by a `select` or `input_select` entity:
 - **Equation**: SIN-4-FP-21_EQU
 - **Legrand**: 064882
 - **NodOn**: SIN-4-FP-20, SIN-4-FP-21
@@ -28,7 +28,7 @@ The integration is compatible with the following devices or any climate manageab
 ### Option 1: Using HACS (Home Assistant Community Store)
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=faizpuru&repository=ha-pilot-wire-climate&category=integration)
 
-1. Use the button above or search for "Wire Pilot Climate" in HACS
+1. Use the button above or search for "Pilot Wire Climate" in HACS
 2. Download the integration and restart Home Assistant
 
 ### Option 2: Manual Installation
@@ -59,13 +59,14 @@ If you prefer to use `yaml`, you can, but it's not recommended as more and more 
 | Key                | Type    | Required | Description                                                                                                               |
 | :----------------- | :------ | :------- | :------------------------------------------------------------------------------------------------------------------------ |
 | `platform`         | string  | yes      | pilot_wire_climate                                                                                                        |
-| `presets`          | string  | yes      | Select entity id to adjust the pilot wire preset modes                                                                    |
+| `presets`          | string  | yes      | `select` or `input_select` entity id to adjust the pilot wire preset modes                                                |
 | `power`            | string  | no       | Power sensor to detect whether the heating is on or off                                                                   |
 | `temperature`      | string  | no       | Temperature sensor id (for display)                                                                                       |
 | `humidity`         | string  | no       | Humidity sensor id (for display)                                                                                          |
 | `additional_modes` | boolean | no       | 6-order support (add Comfort -1 and Comfort -2 preset)                                                                    |
-| `power_threshold`  | integer | no       | Power threshold (in watts, whatever the unit of the power sensor) above which the heater is considered to be heating      |
-| `default_preset`   | string  | no       | Default 'power on' preset  from "frost_protection", "eco", "comfort-2", "comfort-1" "comfort"                                                                        |
+| `power_threshold`  | number  | no       | Power threshold (in watts, whatever the unit of the power sensor) above which the heater is considered to be heating      |
+| `default_preset`   | string  | no       | Default 'power on' preset: `frost_protection`, `eco`, `comfort-2`, `comfort-1` or `comfort` (default)                       |
+| `restore_last_preset` | boolean | no    | Turn on in the preset used before turning off, instead of `default_preset` (default: `false`). Kept across restarts        |
 | `setpoints`        | map     | no       | Temperature (°C) set on the radiator for each preset: `comfort`, `comfort_1`, `comfort_2`, `eco`, `frost_protection`. See [Radiator setpoints](#radiator-setpoints) |
 | `name`             | string  | no       | Name to use in the frontend                                                                                               |
 | `unique_id`        | string  | no       | An ID that uniquely identifies this climate. If two climates have the same unique ID, Home Assistant will raise an error  |

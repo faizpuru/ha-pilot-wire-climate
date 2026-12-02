@@ -12,6 +12,8 @@ CONF_POWER_THRESHOLD = "power_threshold"
 PRESET_COMFORT_1 = "comfort_1"
 PRESET_COMFORT_2 = "comfort_2"
 CONF_DEFAULT_PRESET = "default_preset"
+# Turn on in the last preset used instead of the default preset
+CONF_RESTORE_LAST_PRESET = "restore_last_preset"
 
 VALUE_OFF = "off"
 VALUE_FROST = "frost_protection"

@@ -1,11 +1,12 @@
 """Tests for the climate entity when the select entity misbehaves."""
 import pytest
 from homeassistant.const import EVENT_HOMEASSISTANT_START, STATE_UNAVAILABLE
-from homeassistant.core import CoreState
+from homeassistant.core import CoreState, State
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import (MockConfigEntry,
-                                                          async_mock_service)
+                                                          async_mock_service,
+                                                          mock_restore_cache)
 
 from custom_components.pilot_wire_climate.const import CONF_PRESET, DOMAIN
 
@@ -225,3 +226,44 @@ async def test_power_threshold_reports_off_when_off(hass):
     hass.states.async_set("sensor.p", "2", {"unit_of_measurement": "W"})
     await setup_climate(hass, power="sensor.p", power_threshold=5)
     assert hass.states.get(CLIMATE).attributes["hvac_action"] == "off"
+
+
+async def turn_off_then_on(hass, select_option):
+    """Turn the select off as the module would, then turn the climate on."""
+    hass.states.async_set(SELECT, "off", {"options": FOUR_ORDERS})
+    await hass.async_block_till_done()
+    await call(hass, "turn_on")
+    return select_option[-1].data["option"]
+
+
+async def test_turn_on_uses_default_preset(hass):
+    hass.states.async_set(SELECT, "eco", {"options": FOUR_ORDERS})
+    select_option = await setup_climate(hass)
+    assert await turn_off_then_on(hass, select_option) == "comfort"
+
+
+async def test_turn_on_restores_last_preset(hass):
+    hass.states.async_set(SELECT, "eco", {"options": FOUR_ORDERS})
+    select_option = await setup_climate(hass, restore_last_preset=True)
+    assert await turn_off_then_on(hass, select_option) == "eco"
+
+
+async def test_turn_on_without_last_preset_uses_default(hass):
+    hass.states.async_set(SELECT, "off", {"options": FOUR_ORDERS})
+    select_option = await setup_climate(
+        hass, restore_last_preset=True, default_preset="frost_protection")
+    assert await turn_off_then_on(hass, select_option) == "frost_protection"
+
+
+async def test_last_preset_survives_restart(hass):
+    mock_restore_cache(hass, [State(CLIMATE, "heat", {"preset_mode": "eco"})])
+    hass.states.async_set(SELECT, "off", {"options": FOUR_ORDERS})
+    select_option = await setup_climate(hass, restore_last_preset=True)
+    assert await turn_off_then_on(hass, select_option) == "eco"
+
+
+async def test_restored_off_state_is_ignored(hass):
+    mock_restore_cache(hass, [State(CLIMATE, "off", {"preset_mode": "none"})])
+    hass.states.async_set(SELECT, "off", {"options": FOUR_ORDERS})
+    select_option = await setup_climate(hass, restore_last_preset=True)
+    assert await turn_off_then_on(hass, select_option) == "comfort"

@@ -8,14 +8,14 @@ Cette intégration pour Home Assistant simplifie l'installation de modules fil p
 
 ### Caractéristiques principales
 - Convertit les entités `select` et `power` en une seule entité `climate`.
-- Utilise l'entité `select` pour ajuster les modes prédéfinis du fil pilote.
+- Utilise une entité `select` ou `input_select` pour ajuster les modes prédéfinis du fil pilote.
 - Utilise l'entité `power` pour détecter si le chauffage est actif.
-- Mode par défaut à l'allumage configurable.
+- Mode par défaut à l'allumage configurable, ou rallumage sur le dernier mode utilisé.
 - Seuil de puissance configurable pour déterminer l'état de chauffe.
 - Prise en charge optionnelle pour des entité `sensor` de température et d'humidité.
 
 ### Compatibilité
-L'intégration est compatible avec les appareils suivants ou tout thermostat contrôlable avec une entité de type select:
+L'intégration est compatible avec les appareils suivants ou tout radiateur contrôlé par une entité `select` ou `input_select` :
 - **Equation** : SIN-4-FP-21_EQU
 - **Legrand** : 064882
 - **NodOn** : SIN-4-FP-20, SIN-4-FP-21
@@ -28,7 +28,7 @@ L'intégration est compatible avec les appareils suivants ou tout thermostat con
 ### Option 1 : Utilisation de HACS (Home Assistant Community Store)
 [![Ouvre Home Assistant et charge le repository dans HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=faizpuru&repository=ha-pilot-wire-climate&category=integration)
 
-1. Utilisez le bouton au dessus ou bien cherchez "Wire Pilot Climate" dans HACS
+1. Utilisez le bouton au dessus ou bien cherchez "Pilot Wire Climate" dans HACS
 2. Installez l'intégration, puis redémarrez Home Assistant.
 
 ### Option 2 : Installation manuelle
@@ -58,13 +58,14 @@ Bien que vous puissiez utiliser `yaml`, il est recommandé d'utiliser l'interfac
 | Clé                | Type    | Requis   | Description                                                                                                                     |
 | :----------------- | :------ | :------- | :------------------------------------------------------------------------------------------------------------------------------ |
 | `platform`         | string  | oui      | `pilot_wire_climate`                                                                                                            |
-| `presets`          | string  | oui      | ID de l'entité select pour ajuster les modes prédéfinis du fil pilote                                                           |
+| `presets`          | string  | oui      | ID de l'entité `select` ou `input_select` pour ajuster les modes prédéfinis du fil pilote                                       |
 | `power`            | string  | non      | ID de l'entité pour détecter si le chauffage est actif ou non                                                                   |
 | `temperature`      | string  | non      | ID du capteur de température (pour l'affichage)                                                                                 |
 | `humidity`         | string  | non      | ID du capteur d'humidité (pour l'affichage)                                                                                     |
 | `additional_modes` | boolean | non      | Prise en charge des 6 ordres (ajoute les modes Confort -1 et Confort -2)                                                        |
-| `power_threshold`  | integer | non      | Seuil de puissance (en watts, quelle que soit l'unité du capteur) à partir duquel le radiateur est considéré en chauffe        |
-| `default_preset`   | string  | no       | Mode par défaut à l'allumage:  "frost_protection", "eco", "comfort-2", "comfort-1" "comfort"                                                                             |
+| `power_threshold`  | number  | non      | Seuil de puissance (en watts, quelle que soit l'unité du capteur) à partir duquel le radiateur est considéré en chauffe        |
+| `default_preset`   | string  | non      | Mode par défaut à l'allumage : `frost_protection`, `eco`, `comfort-2`, `comfort-1` ou `comfort` (par défaut)                   |
+| `restore_last_preset` | boolean | non   | Rallume sur le mode utilisé avant l'arrêt, plutôt que sur `default_preset` (par défaut : `false`). Conservé après un redémarrage |
 | `setpoints`        | map     | non      | Température (°C) réglée sur le radiateur pour chaque mode : `comfort`, `comfort_1`, `comfort_2`, `eco`, `frost_protection`. Voir [Consignes du radiateur](#consignes-du-radiateur) |
 | `name`             | string  | non      | Nom à afficher dans l'interface utilisateur.                                                                                    |
 | `unique_id`        | string  | non      | Un identifiant unique pour ce climat. Si deux climats ont le même identifiant unique, Home Assistant renverra une erreur.       |

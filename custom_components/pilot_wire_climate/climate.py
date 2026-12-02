@@ -28,6 +28,7 @@ from homeassistant.helpers.device_registry import AnyDeviceEntry
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.reload import async_setup_reload_service
+from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.start import async_at_start
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 from homeassistant.util.unit_conversion import (PowerConverter,
@@ -45,6 +46,7 @@ from .const import (CONF_ADDITIONAL_MODES,
                     PRESET_COMFORT_1,
                     PRESET_COMFORT_2,
                     CONF_DEFAULT_PRESET,
+                    CONF_RESTORE_LAST_PRESET,
                     CONF_SETPOINTS,
                     SETPOINT_KEYS,
                     SETPOINT_MAX,
@@ -86,6 +88,7 @@ PLATFORM_SCHEMA_COMMON = vol.Schema(
         vol.Optional(CONF_UNIQUE_ID): cv.string,
         vol.Optional(CONF_POWER_THRESHOLD): cv.positive_float,
         vol.Optional(CONF_DEFAULT_PRESET, default=DEFAULT_DEFAULT_PRESET): vol.In([VALUE_COMFORT, VALUE_COMFORT_1, VALUE_COMFORT_2, VALUE_ECO, VALUE_FROST]),
+        vol.Optional(CONF_RESTORE_LAST_PRESET, default=False): cv.boolean,
         vol.Optional(CONF_SETPOINTS, default={}): {
             # Same bounds as the config flow
             vol.Optional(key): vol.All(
@@ -148,6 +151,7 @@ async def _async_setup_config(
     additional_modes: bool = config.get(CONF_ADDITIONAL_MODES)
     power_threshold: float = config.get(CONF_POWER_THRESHOLD)
     default_preset: str | None = config.get(CONF_DEFAULT_PRESET)
+    restore_last_preset: bool = config.get(CONF_RESTORE_LAST_PRESET, False)
     configured_setpoints: dict[str, float] = config.get(CONF_SETPOINTS) or {}
     # Key the setpoints by pilot wire order, like the select options
     setpoints = {
@@ -172,12 +176,13 @@ async def _async_setup_config(
                 device,
                 setpoints,
                 fallback_name,
+                restore_last_preset,
             )
         ]
     )
 
 
-class PilotWireClimate(ClimateEntity):
+class PilotWireClimate(ClimateEntity, RestoreEntity):
     """Representation of a Pilot Wire device."""
 
     _attr_should_poll = False
@@ -199,6 +204,7 @@ class PilotWireClimate(ClimateEntity):
         device: AnyDeviceEntry | None = None,
         setpoints: dict[str, float] | None = None,
         fallback_name: str = DEFAULT_NAME,
+        restore_last_preset: bool = False,
     ) -> None:
         """Initialize the climate device."""
 
@@ -228,6 +234,9 @@ class PilotWireClimate(ClimateEntity):
         self._cur_power = None
         self._cur_mode = None
         self._default_preset = default_preset
+        self._restore_last_preset = restore_last_preset
+        # Last pilot wire order other than off, to turn on in it
+        self._last_on_value: str | None = None
         # Setpoint (°C) of each pilot wire order that has one
         self._setpoints = setpoints or {}
         self._attr_target_temperature_step = SETPOINT_STEP
@@ -240,6 +249,13 @@ class PilotWireClimate(ClimateEntity):
     async def async_added_to_hass(self) -> None:
         """Run when entity about to be added."""
         await super().async_added_to_hass()
+
+        if self._restore_last_preset and (
+                last_state := await self.async_get_last_state()):
+            last_value = PRESET_VALUES.get(
+                last_state.attributes.get("preset_mode"))
+            if last_value not in (None, VALUE_OFF):
+                self._last_on_value = last_value
 
         # Add listener
         if self.temp_entity_id is not None:
@@ -463,8 +479,11 @@ class PilotWireClimate(ClimateEntity):
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         """Set new target hvac mode."""
         if hvac_mode == HVACMode.HEAT:
-            # Fall back to Comfort when the select has no default preset option
             default = self._default_preset
+            if (self._restore_last_preset
+                    and self._last_on_value in self.options_dict):
+                default = self._last_on_value
+            # Fall back to Comfort when the select has no default preset option
             if default not in self.options_dict:
                 default = VALUE_COMFORT
             value = self._get_option(default)
@@ -514,6 +533,9 @@ class PilotWireClimate(ClimateEntity):
     @callback
     def _async_update_mode(self, state: State):
         self._cur_mode = state.state
+        value = get_value_key(state.state)
+        if value is not None and value != VALUE_OFF:
+            self._last_on_value = value
         self.options_dict = {
             value: option
             for option in state.attributes.get("options") or []

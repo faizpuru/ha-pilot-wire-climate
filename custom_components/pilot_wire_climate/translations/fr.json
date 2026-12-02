@@ -12,7 +12,8 @@
           "power": "Capteur de puissance",
           "additional_modes": "Modes supplémentaires",
           "power_threshold": "Seuil de puissance",
-          "default_preset": "Mode par défaut"
+          "default_preset": "Mode par défaut",
+          "restore_last_preset": "Rallumer sur le dernier mode"
         },
         "data_description": {
           "presets": "Entité de sélection utilisée pour contrôler les modes.",
@@ -21,7 +22,8 @@
           "power": "Capteur de puissance utilisé pour surveiller l'activité du chauffage.",
           "additional_modes": "Active les modes supplémentaires (Confort -1 °C et Confort -2 °C).",
           "power_threshold": "Seuil de puissance à partir duquel le radiateur est considéré en chauffe.",
-          "default_preset": "Mode par défaut à l'allumage"
+          "default_preset": "Mode par défaut à l'allumage",
+          "restore_last_preset": "Rallume sur le mode utilisé avant l'arrêt, plutôt que sur le mode par défaut."
         },
         "sections": {
           "setpoints": {
@@ -53,7 +55,8 @@
           "power": "Capteur de puissance",
           "additional_modes": "Modes supplémentaires",
           "power_threshold": "Seuil de puissance",
-          "default_preset": "Mode par défaut"
+          "default_preset": "Mode par défaut",
+          "restore_last_preset": "Rallumer sur le dernier mode"
         },
         "data_description": {
           "presets": "Entité de sélection utilisée pour contrôler les modes.",
@@ -62,7 +65,8 @@
           "power": "Capteur de puissance utilisé pour surveiller l'activité du chauffage.",
           "additional_modes": "Active les modes supplémentaires (Confort -1 °C et Confort -2 °C).",
           "power_threshold": "Seuil de puissance à partir duquel le radiateur est considéré en chauffe.",
-          "default_preset": "Mode par défaut à l'allumage"
+          "default_preset": "Mode par défaut à l'allumage",
+          "restore_last_preset": "Rallume sur le mode utilisé avant l'arrêt, plutôt que sur le mode par défaut."
         },
         "sections": {
           "setpoints": {

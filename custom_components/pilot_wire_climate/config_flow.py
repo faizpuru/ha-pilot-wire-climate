@@ -25,6 +25,7 @@ from .const import (DOMAIN,
                     CONF_HUMIDITY,
                     CONF_POWER_THRESHOLD,
                     CONF_DEFAULT_PRESET,
+                    CONF_RESTORE_LAST_PRESET,
                     CONF_SETPOINTS,
                     DEFAULT_DEFAULT_PRESET,
                     SETPOINT_KEYS,
@@ -83,6 +84,7 @@ OPTIONS_SCHEMA = {
             translation_key=CONF_DEFAULT_PRESET,
         )
     ),
+    vol.Optional(CONF_RESTORE_LAST_PRESET, default=False): selector.BooleanSelector(),
     # Collapsed and empty by default: without setpoints the entity has no
     # target temperature, as before
     vol.Optional(CONF_SETPOINTS): section(
