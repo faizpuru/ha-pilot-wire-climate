@@ -94,3 +94,44 @@ async def test_unknown_options_are_ignored(hass):
     await setup_climate(hass, additional_modes=False)
     assert hass.states.get(CLIMATE).attributes["preset_modes"] == [
         "comfort", "eco", "away", "none"]
+
+
+async def test_input_select_is_driven(hass):
+    assert await async_setup_component(hass, "input_select", {"input_select": {
+        "radiateur": {"options": FOUR_ORDERS, "initial": "comfort"}}})
+    assert await async_setup_component(hass, "climate", {"climate": [
+        {"platform": DOMAIN, "name": "Radiateur",
+         "presets": "input_select.radiateur"}
+    ]})
+    await hass.async_block_till_done()
+    assert hass.states.get(CLIMATE).attributes["preset_mode"] == "comfort"
+
+    await call(hass, "set_preset_mode", preset_mode="eco")
+    await hass.async_block_till_done()
+    assert hass.states.get("input_select.radiateur").state == "eco"
+    assert hass.states.get(CLIMATE).attributes["preset_mode"] == "eco"
+
+
+async def test_unrecognized_select_state_is_not_comfort(hass):
+    hass.states.async_set(SELECT, "comfort", {"options": FOUR_ORDERS})
+    await setup_climate(hass)
+    assert hass.states.get(CLIMATE).state == "heat"
+
+    hass.states.async_set(SELECT, "bogus", {"options": FOUR_ORDERS + ["bogus"]})
+    await hass.async_block_till_done()
+    state = hass.states.get(CLIMATE)
+    assert state.state == "unknown"
+    assert state.attributes["preset_mode"] is None
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "expected"),
+    [("68", "°F", 20), ("293.15", "K", 20), ("19.5", "°C", 19.5), ("19.5", None, 19.5)],
+)
+async def test_temperature_sensor_unit_is_converted(hass, value, unit, expected):
+    hass.states.async_set(SELECT, "comfort", {"options": FOUR_ORDERS})
+    attributes = {"unit_of_measurement": unit} if unit else {}
+    hass.states.async_set("sensor.t", value, attributes)
+    await setup_climate(hass, temperature="sensor.t")
+    assert hass.states.get(CLIMATE).attributes["current_temperature"] \
+        == pytest.approx(expected)
