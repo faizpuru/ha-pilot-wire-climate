@@ -64,7 +64,7 @@ If you prefer to use `yaml`, you can, but it's not recommended as more and more 
 | `temperature`      | string  | no       | Temperature sensor id (for display)                                                                                       |
 | `humidity`         | string  | no       | Humidity sensor id (for display)                                                                                          |
 | `additional_modes` | boolean | no       | 6-order support (add Comfort -1 and Comfort -2 preset)                                                                    |
-| `power_threshold`  | integer | no       | Power threshold (in watts) above which the heater is considered to be heating                                             |
+| `power_threshold`  | integer | no       | Power threshold (in watts, whatever the unit of the power sensor) above which the heater is considered to be heating      |
 | `default_preset`   | string  | no       | Default 'power on' preset  from "frost_protection", "eco", "comfort-2", "comfort-1" "comfort"                                                                        |
 | `setpoints`        | map     | no       | Temperature (°C) set on the radiator for each preset: `comfort`, `comfort_1`, `comfort_2`, `eco`, `frost_protection`. See [Radiator setpoints](#radiator-setpoints) |
 | `name`             | string  | no       | Name to use in the frontend                                                                                               |

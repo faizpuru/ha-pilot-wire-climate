@@ -80,6 +80,7 @@ OPTIONS_SCHEMA = {
             options=[VALUE_COMFORT,  VALUE_COMFORT_1,
                      VALUE_COMFORT_2, VALUE_ECO, VALUE_FROST],
             mode=selector.SelectSelectorMode.DROPDOWN,
+            translation_key=CONF_DEFAULT_PRESET,
         )
     ),
     # Collapsed and empty by default: without setpoints the entity has no

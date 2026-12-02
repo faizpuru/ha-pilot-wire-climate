@@ -17,7 +17,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (ATTR_ENTITY_ID, ATTR_TEMPERATURE,
                                  ATTR_UNIT_OF_MEASUREMENT, CONF_NAME,
                                  CONF_UNIQUE_ID, STATE_UNAVAILABLE,
-                                 STATE_UNKNOWN, UnitOfTemperature)
+                                 STATE_UNKNOWN, UnitOfPower,
+                                 UnitOfTemperature)
 from homeassistant.core import (Event, EventStateChangedData, HomeAssistant,
                                 State, callback, split_entity_id)
 from homeassistant.exceptions import ServiceValidationError
@@ -29,7 +30,8 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.reload import async_setup_reload_service
 from homeassistant.helpers.start import async_at_start
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
-from homeassistant.util.unit_conversion import TemperatureConverter
+from homeassistant.util.unit_conversion import (PowerConverter,
+                                                 TemperatureConverter)
 
 from . import DOMAIN, PLATFORMS
 from .util import get_value_key
@@ -110,6 +112,8 @@ async def async_setup_entry(
         async_add_entities,
         device=async_entity_id_to_device(
             hass, config_entry.options[CONF_PRESET]),
+        # Without a device to prefix it, "Thermostat" would name every helper
+        fallback_name=config_entry.title,
     )
 
 
@@ -133,6 +137,7 @@ async def _async_setup_config(
     unique_id: str | None,
     async_add_entities: AddEntitiesCallback,
     device: AnyDeviceEntry | None = None,
+    fallback_name: str = DEFAULT_NAME,
 ) -> None:
     """Set up the pilot wire climate platform."""
     name: str | None = config.get(CONF_NAME)
@@ -166,6 +171,7 @@ async def _async_setup_config(
                 unique_id,
                 device,
                 setpoints,
+                fallback_name,
             )
         ]
     )
@@ -192,20 +198,24 @@ class PilotWireClimate(ClimateEntity):
         unique_id: str | None,
         device: AnyDeviceEntry | None = None,
         setpoints: dict[str, float] | None = None,
+        fallback_name: str = DEFAULT_NAME,
     ) -> None:
         """Initialize the climate device."""
 
         registry = er.async_get(hass)
         preset_entity = registry.async_get(preset_entity_id)
         self.options_dict: dict[str, str] = {}
-        has_entity_name = preset_entity.has_entity_name if preset_entity else False
+        # The entity name is only prefixed by a device name when it has one
+        has_entity_name = bool(
+            preset_entity and preset_entity.has_entity_name and device)
 
         self.device_entry = device
 
         if name:
             self._attr_name = name
-        else:
-            self._attr_name = DEFAULT_NAME
+        elif not has_entity_name:
+            self._attr_name = fallback_name or DEFAULT_NAME
+        # Otherwise the translated name follows the device name
 
         self.preset_entity_id = preset_entity_id
         self.temp_entity_id = temp_entity_id
@@ -266,39 +276,19 @@ class PilotWireClimate(ClimateEntity):
         def _async_startup(_: HomeAssistant) -> None:
             """Init on startup."""
             mode_state = self.hass.states.get(self.preset_entity_id)
-            if mode_state and mode_state.state not in (
-                STATE_UNAVAILABLE,
-                STATE_UNKNOWN,
-            ):
+            if not _is_missing(mode_state):
                 self._async_update_mode(mode_state)
-                self.async_write_ha_state()
-
-            if self.temp_entity_id is not None:
-                temp_state = self.hass.states.get(self.temp_entity_id)
-                if temp_state and temp_state.state not in (
-                    STATE_UNAVAILABLE,
-                    STATE_UNKNOWN,
-                ):
-                    self._async_update_temp(temp_state)
-                    self.async_write_ha_state()
-
-            if self.humidity_entity_id is not None:
-                humidity_state = self.hass.states.get(self.humidity_entity_id)
-                if humidity_state and humidity_state.state not in (
-                    STATE_UNAVAILABLE,
-                    STATE_UNKNOWN,
-                ):
-                    self._async_update_humidity(humidity_state)
-                    self.async_write_ha_state()
-
-            if self.power_entity_id is not None:
-                power_state = self.hass.states.get(self.power_entity_id)
-                if power_state and power_state.state not in (
-                    STATE_UNAVAILABLE,
-                    STATE_UNKNOWN,
-                ):
-                    self._async_update_power(power_state)
-                    self.async_write_ha_state()
+            for entity_id, update in (
+                (self.temp_entity_id, self._async_update_temp),
+                (self.humidity_entity_id, self._async_update_humidity),
+                (self.power_entity_id, self._async_update_power),
+            ):
+                if entity_id is None:
+                    continue
+                state = self.hass.states.get(entity_id)
+                if not _is_missing(state):
+                    update(state)
+            self.async_write_ha_state()
 
         # Runs now if Home Assistant is starting or running. The listener is
         # dropped if the entity is removed before Home Assistant starts.
@@ -307,11 +297,7 @@ class PilotWireClimate(ClimateEntity):
     @property
     def available(self) -> bool:
         """Return whether the select entity is available."""
-        state = self.hass.states.get(self.preset_entity_id)
-        return state is not None and state.state not in (
-            STATE_UNAVAILABLE,
-            STATE_UNKNOWN,
-        )
+        return not _is_missing(self.hass.states.get(self.preset_entity_id))
 
     @property
     def supported_features(self) -> ClimateEntityFeature:
@@ -521,7 +507,7 @@ class PilotWireClimate(ClimateEntity):
 
         new_state = event.data["new_state"]
         # Also write the state when the select goes away, to report unavailable
-        if new_state is not None and new_state.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        if not _is_missing(new_state):
             self._async_update_mode(new_state)
         self.async_write_ha_state()
 
@@ -575,6 +561,11 @@ class PilotWireClimate(ClimateEntity):
             cur_power = float(state.state)
             if not math.isfinite(cur_power):
                 raise ValueError(f"Sensor has illegal state {state.state}")
+            # The threshold is in W: convert a sensor in kW, mW, BTU/h...
+            unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+            if unit != UnitOfPower.WATT and unit in PowerConverter.VALID_UNITS:
+                cur_power = PowerConverter.convert(
+                    cur_power, unit, UnitOfPower.WATT)
             self._cur_power = cur_power
         except ValueError as ex:
             _LOGGER.error("Unable to update from power sensor: %s", ex)

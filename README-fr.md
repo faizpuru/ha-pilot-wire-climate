@@ -63,7 +63,7 @@ Bien que vous puissiez utiliser `yaml`, il est recommandé d'utiliser l'interfac
 | `temperature`      | string  | non      | ID du capteur de température (pour l'affichage)                                                                                 |
 | `humidity`         | string  | non      | ID du capteur d'humidité (pour l'affichage)                                                                                     |
 | `additional_modes` | boolean | non      | Prise en charge des 6 ordres (ajoute les modes Confort -1 et Confort -2)                                                        |
-| `power_threshold`  | integer | non      | Seuil de puissance (en watts) à partir duquel le radiateur est considéré en chauffe                                             |
+| `power_threshold`  | integer | non      | Seuil de puissance (en watts, quelle que soit l'unité du capteur) à partir duquel le radiateur est considéré en chauffe        |
 | `default_preset`   | string  | no       | Mode par défaut à l'allumage:  "frost_protection", "eco", "comfort-2", "comfort-1" "comfort"                                                                             |
 | `setpoints`        | map     | non      | Température (°C) réglée sur le radiateur pour chaque mode : `comfort`, `comfort_1`, `comfort_2`, `eco`, `frost_protection`. Voir [Consignes du radiateur](#consignes-du-radiateur) |
 | `name`             | string  | non      | Nom à afficher dans l'interface utilisateur.                                                                                    |

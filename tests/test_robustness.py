@@ -204,3 +204,24 @@ async def test_temperature_sensor_unit_is_converted(hass, value, unit, expected)
     await setup_climate(hass, temperature="sensor.t")
     assert hass.states.get(CLIMATE).attributes["current_temperature"] \
         == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "action"),
+    [("1.5", "kW", "heating"), ("0.04", "kW", "idle"), ("1500", "W", "heating"),
+     ("40", "W", "idle"), ("40", None, "idle"), ("60", None, "heating")],
+)
+async def test_power_sensor_unit_is_converted(hass, value, unit, action):
+    hass.states.async_set(SELECT, "comfort", {"options": FOUR_ORDERS})
+    attributes = {"unit_of_measurement": unit} if unit else {}
+    hass.states.async_set("sensor.p", value, attributes)
+    # The threshold is in W
+    await setup_climate(hass, power="sensor.p", power_threshold=50)
+    assert hass.states.get(CLIMATE).attributes["hvac_action"] == action
+
+
+async def test_power_threshold_reports_off_when_off(hass):
+    hass.states.async_set(SELECT, "off", {"options": FOUR_ORDERS})
+    hass.states.async_set("sensor.p", "2", {"unit_of_measurement": "W"})
+    await setup_climate(hass, power="sensor.p", power_threshold=5)
+    assert hass.states.get(CLIMATE).attributes["hvac_action"] == "off"
