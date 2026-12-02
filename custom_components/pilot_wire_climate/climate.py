@@ -479,6 +479,9 @@ class PilotWireClimate(ClimateEntity, RestoreEntity):
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         """Set new target hvac mode."""
         if hvac_mode == HVACMode.HEAT:
+            if self.hvac_mode == HVACMode.HEAT:
+                # Already heating: keep the current preset
+                return
             default = self._default_preset
             if (self._restore_last_preset
                     and self._last_on_value in self.options_dict):

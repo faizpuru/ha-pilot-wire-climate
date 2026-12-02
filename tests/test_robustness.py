@@ -32,7 +32,7 @@ async def call(hass, service, **data):
 
 
 async def test_four_order_module_hides_additional_presets(hass):
-    hass.states.async_set(SELECT, "comfort", {"options": FOUR_ORDERS})
+    hass.states.async_set(SELECT, "off", {"options": FOUR_ORDERS})
     select_option = await setup_climate(
         hass, additional_modes=True, default_preset="comfort-1")
 
@@ -53,6 +53,8 @@ async def test_six_order_module(hass):
         "comfort", "comfort_1", "comfort_2", "eco", "away", "none"]
     assert state.attributes["preset_mode"] == "comfort_2"
 
+    hass.states.async_set(SELECT, "off", {"options": SIX_ORDERS})
+    await hass.async_block_till_done()
     await call(hass, "set_hvac_mode", hvac_mode="heat")
     assert select_option[-1].data["option"] == "comfort_-1"
     await call(hass, "set_preset_mode", preset_mode="away")
@@ -267,3 +269,19 @@ async def test_restored_off_state_is_ignored(hass):
     hass.states.async_set(SELECT, "off", {"options": FOUR_ORDERS})
     select_option = await setup_climate(hass, restore_last_preset=True)
     assert await turn_off_then_on(hass, select_option) == "comfort"
+
+
+@pytest.mark.parametrize("service", ["turn_on", "set_hvac_mode"])
+async def test_turn_on_when_heating_keeps_preset(hass, service):
+    hass.states.async_set(SELECT, "eco", {"options": FOUR_ORDERS})
+    select_option = await setup_climate(hass)
+    data = {"hvac_mode": "heat"} if service == "set_hvac_mode" else {}
+    await call(hass, service, **data)
+    assert select_option == []
+
+
+async def test_turn_off_then_heat_uses_default_preset(hass):
+    hass.states.async_set(SELECT, "off", {"options": FOUR_ORDERS})
+    select_option = await setup_climate(hass)
+    await call(hass, "set_hvac_mode", hvac_mode="heat")
+    assert select_option[-1].data["option"] == "comfort"
