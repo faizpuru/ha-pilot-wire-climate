@@ -1,11 +1,13 @@
 """Tests for the climate entity when the select entity misbehaves."""
 import pytest
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import EVENT_HOMEASSISTANT_START, STATE_UNAVAILABLE
+from homeassistant.core import CoreState
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import async_mock_service
+from pytest_homeassistant_custom_component.common import (MockConfigEntry,
+                                                          async_mock_service)
 
-from custom_components.pilot_wire_climate.const import DOMAIN
+from custom_components.pilot_wire_climate.const import CONF_PRESET, DOMAIN
 
 SELECT = "select.radiateur"
 CLIMATE = "climate.radiateur"
@@ -94,6 +96,73 @@ async def test_unknown_options_are_ignored(hass):
     await setup_climate(hass, additional_modes=False)
     assert hass.states.get(CLIMATE).attributes["preset_modes"] == [
         "comfort", "eco", "away", "none"]
+
+
+async def test_unavailable_sensors_clear_their_values(hass):
+    hass.states.async_set(SELECT, "comfort", {"options": FOUR_ORDERS})
+    hass.states.async_set("sensor.t", "19.5")
+    hass.states.async_set("sensor.h", "45")
+    hass.states.async_set("sensor.p", "1500")
+    await setup_climate(
+        hass, temperature="sensor.t", humidity="sensor.h", power="sensor.p")
+
+    state = hass.states.get(CLIMATE)
+    assert state.attributes["current_temperature"] == 19.5
+    assert state.attributes["current_humidity"] == 45
+    assert state.attributes["hvac_action"] == "heating"
+
+    for sensor in ("sensor.t", "sensor.h", "sensor.p"):
+        hass.states.async_set(sensor, STATE_UNAVAILABLE)
+    await hass.async_block_till_done()
+    state = hass.states.get(CLIMATE)
+    assert state.attributes["current_temperature"] is None
+    # Home Assistant drops these attributes when they are None
+    assert state.attributes.get("current_humidity") is None
+    assert state.attributes.get("hvac_action") is None
+
+    hass.states.async_set("sensor.p", "0")
+    hass.states.async_set("sensor.t", "unknown")
+    await hass.async_block_till_done()
+    state = hass.states.get(CLIMATE)
+    assert state.attributes["hvac_action"] == "idle"
+    assert state.attributes["current_temperature"] is None
+
+
+def start_listeners(hass):
+    return hass.bus.async_listeners().get(EVENT_HOMEASSISTANT_START, 0)
+
+
+async def test_startup_waits_for_home_assistant(hass):
+    hass.set_state(CoreState.not_running)
+    hass.states.async_set(SELECT, "eco", {"options": FOUR_ORDERS})
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Radiateur", version=1, minor_version=3,
+        options={CONF_PRESET: SELECT})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.async_all("climate")[0].attributes["preset_mode"] is None
+
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_START)
+    await hass.async_block_till_done()
+    assert hass.states.async_all("climate")[0].attributes["preset_mode"] == "eco"
+
+
+async def test_startup_listener_removed_with_entity(hass):
+    hass.set_state(CoreState.not_running)
+    hass.states.async_set(SELECT, "eco", {"options": FOUR_ORDERS})
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Radiateur", version=1, minor_version=3,
+        options={CONF_PRESET: SELECT})
+    entry.add_to_hass(hass)
+    before = start_listeners(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert start_listeners(hass) == before + 1
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert start_listeners(hass) == before
 
 
 async def test_input_select_is_driven(hass):

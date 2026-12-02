@@ -182,3 +182,9 @@ async def test_config_flow_without_setpoints(hass):
     states = hass.states.async_all("climate")
     assert len(states) == 1
     assert states[0].attributes.get("temperature") is None
+
+
+async def test_yaml_setpoint_out_of_range_is_rejected(hass):
+    hass.states.async_set(SELECT, "comfort", {"options": FOUR_ORDERS})
+    await setup_climate(hass, setpoints={"comfort": 50})
+    assert hass.states.get(CLIMATE) is None

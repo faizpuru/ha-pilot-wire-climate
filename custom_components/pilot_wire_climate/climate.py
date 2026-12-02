@@ -16,12 +16,10 @@ from homeassistant.components.select import SERVICE_SELECT_OPTION
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (ATTR_ENTITY_ID, ATTR_TEMPERATURE,
                                  ATTR_UNIT_OF_MEASUREMENT, CONF_NAME,
-                                 CONF_UNIQUE_ID,
-                                 EVENT_HOMEASSISTANT_START, STATE_UNAVAILABLE,
+                                 CONF_UNIQUE_ID, STATE_UNAVAILABLE,
                                  STATE_UNKNOWN, UnitOfTemperature)
-from homeassistant.core import (CoreState, Event, EventStateChangedData,
-                                HomeAssistant, State, callback,
-                                split_entity_id)
+from homeassistant.core import (Event, EventStateChangedData, HomeAssistant,
+                                State, callback, split_entity_id)
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device import async_entity_id_to_device
@@ -29,6 +27,7 @@ from homeassistant.helpers.device_registry import AnyDeviceEntry
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.reload import async_setup_reload_service
+from homeassistant.helpers.start import async_at_start
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 from homeassistant.util.unit_conversion import TemperatureConverter
 
@@ -46,6 +45,8 @@ from .const import (CONF_ADDITIONAL_MODES,
                     CONF_DEFAULT_PRESET,
                     CONF_SETPOINTS,
                     SETPOINT_KEYS,
+                    SETPOINT_MAX,
+                    SETPOINT_MIN,
                     SETPOINT_STEP,
                     DEFAULT_DEFAULT_PRESET, VALUE_COMFORT, VALUE_COMFORT_1, VALUE_COMFORT_2, VALUE_ECO, VALUE_FROST, VALUE_OFF)
 
@@ -67,6 +68,11 @@ PRESET_VALUES = {
 ADDITIONAL_VALUES = (VALUE_COMFORT_1, VALUE_COMFORT_2)
 
 
+def _is_missing(state: State | None) -> bool:
+    """Return whether an entity has no usable state."""
+    return state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN)
+
+
 PLATFORM_SCHEMA_COMMON = vol.Schema(
     {
         vol.Required(CONF_PRESET): cv.entity_id,
@@ -79,7 +85,10 @@ PLATFORM_SCHEMA_COMMON = vol.Schema(
         vol.Optional(CONF_POWER_THRESHOLD): cv.positive_float,
         vol.Optional(CONF_DEFAULT_PRESET, default=DEFAULT_DEFAULT_PRESET): vol.In([VALUE_COMFORT, VALUE_COMFORT_1, VALUE_COMFORT_2, VALUE_ECO, VALUE_FROST]),
         vol.Optional(CONF_SETPOINTS, default={}): {
-            vol.Optional(key): vol.Coerce(float)
+            # Same bounds as the config flow
+            vol.Optional(key): vol.All(
+                vol.Coerce(float),
+                vol.Range(min=SETPOINT_MIN, max=SETPOINT_MAX))
             for key in SETPOINT_KEYS.values()
         },
     }
@@ -254,7 +263,7 @@ class PilotWireClimate(ClimateEntity):
         )
 
         @callback
-        def _async_startup(_: Event | None = None) -> None:
+        def _async_startup(_: HomeAssistant) -> None:
             """Init on startup."""
             mode_state = self.hass.states.get(self.preset_entity_id)
             if mode_state and mode_state.state not in (
@@ -291,11 +300,9 @@ class PilotWireClimate(ClimateEntity):
                     self._async_update_power(power_state)
                     self.async_write_ha_state()
 
-        if self.hass.state is CoreState.running:
-            _async_startup()
-        else:
-            self.hass.bus.async_listen_once(
-                EVENT_HOMEASSISTANT_START, _async_startup)
+        # Runs now if Home Assistant is starting or running. The listener is
+        # dropped if the entity is removed before Home Assistant starts.
+        self.async_on_remove(async_at_start(self.hass, _async_startup))
 
     @property
     def available(self) -> bool:
@@ -490,19 +497,22 @@ class PilotWireClimate(ClimateEntity):
     def _async_temp_changed(self, event: Event[EventStateChangedData]) -> None:
         """Handle temperature changes."""
         new_state = event.data["new_state"]
-        if new_state is None or new_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-            return
-
-        self._async_update_temp(new_state)
+        if _is_missing(new_state):
+            # Don't keep showing a temperature the sensor no longer reports
+            self._cur_temperature = None
+        else:
+            self._async_update_temp(new_state)
         self.async_write_ha_state()
 
     @callback
     def _async_power_changed(self, event: Event[EventStateChangedData]) -> None:
         """Handle power changes."""
         new_state = event.data["new_state"]
-        if new_state is None or new_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-            return
-        self._async_update_power(new_state)
+        if _is_missing(new_state):
+            # A stale power would keep reporting the heater as heating
+            self._cur_power = None
+        else:
+            self._async_update_power(new_state)
         self.async_write_ha_state()
 
     @callback
@@ -543,10 +553,10 @@ class PilotWireClimate(ClimateEntity):
     def _async_humidity_changed(self, event: Event[EventStateChangedData]) -> None:
         """Handle humidity changes."""
         new_state = event.data["new_state"]
-        if new_state is None or new_state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
-            return
-
-        self._async_update_humidity(new_state)
+        if _is_missing(new_state):
+            self._cur_humidity = None
+        else:
+            self._async_update_humidity(new_state)
         self.async_write_ha_state()
 
     @callback
