@@ -7,15 +7,16 @@ import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
 from homeassistant.components.climate import \
     PLATFORM_SCHEMA as CLIMATE_PLATFORM_SCHEMA
-from homeassistant.components.climate import (PRESET_AWAY, PRESET_COMFORT,
-                                              PRESET_ECO, PRESET_NONE,
-                                              ClimateEntity,
+from homeassistant.components.climate import (ATTR_HVAC_MODE, PRESET_AWAY,
+                                              PRESET_COMFORT, PRESET_ECO,
+                                              PRESET_NONE, ClimateEntity,
                                               ClimateEntityFeature, HVACAction,
                                               HVACMode)
 from homeassistant.components.select import SERVICE_SELECT_OPTION
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import (ATTR_ENTITY_ID, ATTR_UNIT_OF_MEASUREMENT,
-                                 CONF_NAME, CONF_UNIQUE_ID,
+from homeassistant.const import (ATTR_ENTITY_ID, ATTR_TEMPERATURE,
+                                 ATTR_UNIT_OF_MEASUREMENT, CONF_NAME,
+                                 CONF_UNIQUE_ID,
                                  EVENT_HOMEASSISTANT_START, STATE_UNAVAILABLE,
                                  STATE_UNKNOWN, UnitOfTemperature)
 from homeassistant.core import (CoreState, Event, EventStateChangedData,
@@ -43,6 +44,9 @@ from .const import (CONF_ADDITIONAL_MODES,
                     PRESET_COMFORT_1,
                     PRESET_COMFORT_2,
                     CONF_DEFAULT_PRESET,
+                    CONF_SETPOINTS,
+                    SETPOINT_KEYS,
+                    SETPOINT_STEP,
                     DEFAULT_DEFAULT_PRESET, VALUE_COMFORT, VALUE_COMFORT_1, VALUE_COMFORT_2, VALUE_ECO, VALUE_FROST, VALUE_OFF)
 
 _LOGGER = logging.getLogger(__name__)
@@ -74,6 +78,10 @@ PLATFORM_SCHEMA_COMMON = vol.Schema(
         vol.Optional(CONF_UNIQUE_ID): cv.string,
         vol.Optional(CONF_POWER_THRESHOLD): cv.positive_float,
         vol.Optional(CONF_DEFAULT_PRESET, default=DEFAULT_DEFAULT_PRESET): vol.In([VALUE_COMFORT, VALUE_COMFORT_1, VALUE_COMFORT_2, VALUE_ECO, VALUE_FROST]),
+        vol.Optional(CONF_SETPOINTS, default={}): {
+            vol.Optional(key): vol.Coerce(float)
+            for key in SETPOINT_KEYS.values()
+        },
     }
 )
 
@@ -126,6 +134,13 @@ async def _async_setup_config(
     additional_modes: bool = config.get(CONF_ADDITIONAL_MODES)
     power_threshold: float = config.get(CONF_POWER_THRESHOLD)
     default_preset: str | None = config.get(CONF_DEFAULT_PRESET)
+    configured_setpoints: dict[str, float] = config.get(CONF_SETPOINTS) or {}
+    # Key the setpoints by pilot wire order, like the select options
+    setpoints = {
+        value: configured_setpoints[key]
+        for value, key in SETPOINT_KEYS.items()
+        if configured_setpoints.get(key) is not None
+    }
 
     async_add_entities(
         [
@@ -141,6 +156,7 @@ async def _async_setup_config(
                 default_preset,
                 unique_id,
                 device,
+                setpoints,
             )
         ]
     )
@@ -166,6 +182,7 @@ class PilotWireClimate(ClimateEntity):
         default_preset: str,
         unique_id: str | None,
         device: AnyDeviceEntry | None = None,
+        setpoints: dict[str, float] | None = None,
     ) -> None:
         """Initialize the climate device."""
 
@@ -192,6 +209,9 @@ class PilotWireClimate(ClimateEntity):
         self._cur_power = None
         self._cur_mode = None
         self._default_preset = default_preset
+        # Setpoint (°C) of each pilot wire order that has one
+        self._setpoints = setpoints or {}
+        self._attr_target_temperature_step = SETPOINT_STEP
 
         self._attr_has_entity_name = has_entity_name
         self._attr_unique_id = (
@@ -289,11 +309,14 @@ class PilotWireClimate(ClimateEntity):
     @property
     def supported_features(self) -> ClimateEntityFeature:
         """Return the list of supported features."""
-        return (
+        features = (
             ClimateEntityFeature.PRESET_MODE
             | ClimateEntityFeature.TURN_OFF
             | ClimateEntityFeature.TURN_ON
         )
+        if self._setpoints:
+            features |= ClimateEntityFeature.TARGET_TEMPERATURE
+        return features
 
     @property
     def hvac_action(self) -> HVACAction | None:
@@ -323,6 +346,11 @@ class PilotWireClimate(ClimateEntity):
         def native_current_temperature(self) -> float | None:
             """Return the sensor temperature."""
             return self._cur_temperature
+
+        @property
+        def native_target_temperature(self) -> float | None:
+            """Return the setpoint of the active preset."""
+            return self._preset_setpoint()
     else:
         # Home Assistant versions before the native_* temperature API
         @property
@@ -334,6 +362,52 @@ class PilotWireClimate(ClimateEntity):
         def current_temperature(self) -> float | None:
             """Return the sensor temperature."""
             return self._cur_temperature
+
+        @property
+        def target_temperature(self) -> float | None:
+            """Return the setpoint of the active preset."""
+            return self._preset_setpoint()
+
+    def _preset_setpoint(self) -> float | None:
+        """Return the setpoint of the active preset, None when off."""
+        preset = self.preset_mode
+        if preset is None or preset == PRESET_NONE:
+            return None
+        return self._setpoints.get(PRESET_VALUES[preset])
+
+    async def async_set_temperature(self, **kwargs) -> None:
+        """Switch to the preset whose setpoint is closest to the temperature.
+
+        The radiator regulates on its own setpoints, so a temperature can
+        only select one of the presets.
+        """
+        if kwargs.get(ATTR_HVAC_MODE) == HVACMode.OFF:
+            await self.async_set_hvac_mode(HVACMode.OFF)
+            return
+        temperature = kwargs.get(ATTR_TEMPERATURE)
+        if temperature is None:
+            if ATTR_HVAC_MODE in kwargs:
+                await self.async_set_hvac_mode(kwargs[ATTR_HVAC_MODE])
+            return
+        await self.async_set_preset_mode(
+            self._preset_for_temperature(temperature))
+
+    def _preset_for_temperature(self, temperature: float) -> str:
+        """Return the available preset whose setpoint is closest."""
+        candidates = {
+            preset: self._setpoints[PRESET_VALUES[preset]]
+            for preset in self.preset_modes or []
+            if preset != PRESET_NONE and PRESET_VALUES[preset] in self._setpoints
+        }
+        if not candidates:
+            raise ServiceValidationError(
+                f"{self.entity_id} has no setpoint for its available presets")
+        # On a tie, prefer the warmer preset
+        return min(
+            candidates,
+            key=lambda preset: (
+                abs(candidates[preset] - temperature), -candidates[preset]),
+        )
 
     @property
     def current_humidity(self) -> float | None:

@@ -65,6 +65,7 @@ Bien que vous puissiez utiliser `yaml`, il est recommandé d'utiliser l'interfac
 | `additional_modes` | boolean | non      | Prise en charge des 6 ordres (ajoute les modes Confort -1 et Confort -2)                                                        |
 | `power_threshold`  | integer | non      | Seuil de puissance (en watts) à partir duquel le radiateur est considéré en chauffe                                             |
 | `default_preset`   | string  | no       | Mode par défaut à l'allumage:  "frost_protection", "eco", "comfort-2", "comfort-1" "comfort"                                                                             |
+| `setpoints`        | map     | non      | Température (°C) réglée sur le radiateur pour chaque mode : `comfort`, `comfort_1`, `comfort_2`, `eco`, `frost_protection`. Voir [Consignes du radiateur](#consignes-du-radiateur) |
 | `name`             | string  | non      | Nom à afficher dans l'interface utilisateur.                                                                                    |
 | `unique_id`        | string  | non      | Un identifiant unique pour ce climat. Si deux climats ont le même identifiant unique, Home Assistant renverra une erreur.       |
 
@@ -82,7 +83,21 @@ climate:
     humidity: sensor.salon_humidite
     default_preset: eco
     additional_modes: true
+    setpoints:
+      comfort: 20
+      eco: 17
+      frost_protection: 7.5
   ```
+
+## Consignes du radiateur
+
+Le fil pilote n'envoie qu'un ordre (Confort, Éco, Hors-gel…) : le radiateur régule sur les températures réglées sur le radiateur lui-même, que cette intégration ne peut pas lire. Pour les afficher quand même, renseignez la section facultative **Consignes du radiateur** (repliée par défaut) avec la température de chaque mode.
+
+Dès qu'au moins une consigne est renseignée :
+- le thermostat affiche la consigne du mode actif comme température cible (aucune quand il est éteint, ou si le mode actif n'a pas de consigne) ;
+- régler une température bascule sur le mode disponible dont la consigne est la plus proche (le plus chaud en cas d'égalité). Les modes sans consigne ne sont jamais choisis.
+
+Les consignes sont informatives : elles doivent correspondre à ce qui est réglé sur le radiateur, et les modifier ici ne change pas le radiateur.
 
 ## 🤝 Contributions
 Les contributions sont les bienvenues ! N'hésitez pas à :

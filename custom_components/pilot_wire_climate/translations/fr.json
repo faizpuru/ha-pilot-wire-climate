@@ -22,6 +22,23 @@
           "additional_modes": "Active les modes supplémentaires (Confort -1 \u00b0C et Confort -2 \u00b0C).",
           "power_threshold": "Seuil de puissance à partir duquel le radiateur est considéré en chauffe.",
           "default_preset": "Mode par défaut à l'allumage"
+        },
+        "sections": {
+          "setpoints": {
+            "name": "Consignes du radiateur",
+            "description": "Facultatif. Températures réglées sur le radiateur lui-même pour chaque mode. Le thermostat affiche alors la consigne du mode actif, et régler une température bascule sur le mode dont la consigne est la plus proche. C'est toujours le radiateur qui régule.",
+            "data": {
+              "comfort": "Confort",
+              "comfort_1": "Confort -1 °C",
+              "comfort_2": "Confort -2 °C",
+              "eco": "Éco",
+              "frost_protection": "Hors-gel"
+            },
+            "data_description": {
+              "comfort_1": "Utilisé uniquement avec les modes supplémentaires.",
+              "comfort_2": "Utilisé uniquement avec les modes supplémentaires."
+            }
+          }
         }
       }
     }
@@ -46,6 +63,23 @@
           "additional_modes": "Active les modes supplémentaires (Confort -1 \u00b0C et Confort -2 \u00b0C).",
           "power_threshold": "Seuil de puissance à partir duquel le radiateur est considéré en chauffe.",
           "default_preset": "Mode par défaut à l'allumage"
+        },
+        "sections": {
+          "setpoints": {
+            "name": "Consignes du radiateur",
+            "description": "Facultatif. Températures réglées sur le radiateur lui-même pour chaque mode. Le thermostat affiche alors la consigne du mode actif, et régler une température bascule sur le mode dont la consigne est la plus proche. C'est toujours le radiateur qui régule.",
+            "data": {
+              "comfort": "Confort",
+              "comfort_1": "Confort -1 °C",
+              "comfort_2": "Confort -2 °C",
+              "eco": "Éco",
+              "frost_protection": "Hors-gel"
+            },
+            "data_description": {
+              "comfort_1": "Utilisé uniquement avec les modes supplémentaires.",
+              "comfort_2": "Utilisé uniquement avec les modes supplémentaires."
+            }
+          }
         }
       }
     }
