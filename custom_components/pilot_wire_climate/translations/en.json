@@ -22,6 +22,23 @@
           "additional_modes": "Enable additional modes (Comfort -1 \u00b0C and Comfort -2 \u00b0C).",
           "power_threshold": "Power threshold above which the heater is considered to be heating.",
           "default_preset": "Default power-on preset"
+        },
+        "sections": {
+          "setpoints": {
+            "name": "Radiator setpoints",
+            "description": "Optional. Temperatures set on the radiator itself for each preset. The thermostat then shows the setpoint of the active preset, and setting a temperature switches to the preset whose setpoint is closest. The radiator still does the regulation.",
+            "data": {
+              "comfort": "Comfort",
+              "comfort_1": "Comfort -1 °C",
+              "comfort_2": "Comfort -2 °C",
+              "eco": "Eco",
+              "frost_protection": "Frost protection"
+            },
+            "data_description": {
+              "comfort_1": "Only used with the additional modes.",
+              "comfort_2": "Only used with the additional modes."
+            }
+          }
         }
       }
     }
@@ -46,6 +63,23 @@
           "additional_modes": "Enable additional modes (Comfort -1 \u00b0C and Comfort -2 \u00b0C).",
           "power_threshold": "Power threshold above which the heater is considered to be heating.",
           "default_preset": "Default power-on preset"
+        },
+        "sections": {
+          "setpoints": {
+            "name": "Radiator setpoints",
+            "description": "Optional. Temperatures set on the radiator itself for each preset. The thermostat then shows the setpoint of the active preset, and setting a temperature switches to the preset whose setpoint is closest. The radiator still does the regulation.",
+            "data": {
+              "comfort": "Comfort",
+              "comfort_1": "Comfort -1 °C",
+              "comfort_2": "Comfort -2 °C",
+              "eco": "Eco",
+              "frost_protection": "Frost protection"
+            },
+            "data_description": {
+              "comfort_1": "Only used with the additional modes.",
+              "comfort_2": "Only used with the additional modes."
+            }
+          }
         }
       }
     }

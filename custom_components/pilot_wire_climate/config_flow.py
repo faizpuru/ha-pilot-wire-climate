@@ -11,6 +11,7 @@ from homeassistant.components.input_select import DOMAIN as INPUT_SELECT_DOMAIN
 
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
 from homeassistant.components.sensor import SensorDeviceClass
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 from homeassistant.helpers.schema_config_entry_flow import (
@@ -24,12 +25,27 @@ from .const import (DOMAIN,
                     CONF_HUMIDITY,
                     CONF_POWER_THRESHOLD,
                     CONF_DEFAULT_PRESET,
+                    CONF_SETPOINTS,
                     DEFAULT_DEFAULT_PRESET,
+                    SETPOINT_KEYS,
+                    SETPOINT_MAX,
+                    SETPOINT_MIN,
+                    SETPOINT_STEP,
                     VALUE_COMFORT,
                     VALUE_COMFORT_1,
                     VALUE_COMFORT_2,
                     VALUE_ECO,
                     VALUE_FROST)
+
+SETPOINT_SELECTOR = selector.NumberSelector(
+    selector.NumberSelectorConfig(
+        min=SETPOINT_MIN,
+        max=SETPOINT_MAX,
+        step=SETPOINT_STEP,
+        unit_of_measurement="°C",
+        mode=selector.NumberSelectorMode.BOX,
+    )
+)
 
 OPTIONS_SCHEMA = {
     vol.Optional(CONF_TEMP): selector.EntitySelector(
@@ -66,7 +82,15 @@ OPTIONS_SCHEMA = {
             mode=selector.SelectSelectorMode.DROPDOWN,
         )
     ),
-
+    # Collapsed and empty by default: without setpoints the entity has no
+    # target temperature, as before
+    vol.Optional(CONF_SETPOINTS): section(
+        vol.Schema({
+            vol.Optional(key): SETPOINT_SELECTOR
+            for key in SETPOINT_KEYS.values()
+        }),
+        {"collapsed": True},
+    ),
 }
 
 CONFIG_SCHEMA = {

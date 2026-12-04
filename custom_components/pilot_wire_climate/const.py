@@ -21,6 +21,20 @@ VALUE_COMFORT_1 = "comfort-1"
 VALUE_COMFORT = "comfort"
 DEFAULT_DEFAULT_PRESET = VALUE_COMFORT
 
+# Optional temperature the radiator holds in each preset, informative only:
+# the radiator does the regulation, not this integration.
+CONF_SETPOINTS = "setpoints"
+SETPOINT_KEYS = {
+    VALUE_COMFORT: "comfort",
+    VALUE_COMFORT_1: "comfort_1",
+    VALUE_COMFORT_2: "comfort_2",
+    VALUE_ECO: "eco",
+    VALUE_FROST: "frost_protection",
+}
+SETPOINT_MIN = 7
+SETPOINT_MAX = 30
+SETPOINT_STEP = 0.5
+
 
 OLD_PRESET_VALUE_MAPPING = {
     PRESET_COMFORT: VALUE_COMFORT,

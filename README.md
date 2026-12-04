@@ -66,6 +66,7 @@ If you prefer to use `yaml`, you can, but it's not recommended as more and more 
 | `additional_modes` | boolean | no       | 6-order support (add Comfort -1 and Comfort -2 preset)                                                                    |
 | `power_threshold`  | integer | no       | Power threshold (in watts) above which the heater is considered to be heating                                             |
 | `default_preset`   | string  | no       | Default 'power on' preset  from "frost_protection", "eco", "comfort-2", "comfort-1" "comfort"                                                                        |
+| `setpoints`        | map     | no       | Temperature (°C) set on the radiator for each preset: `comfort`, `comfort_1`, `comfort_2`, `eco`, `frost_protection`. See [Radiator setpoints](#radiator-setpoints) |
 | `name`             | string  | no       | Name to use in the frontend                                                                                               |
 | `unique_id`        | string  | no       | An ID that uniquely identifies this climate. If two climates have the same unique ID, Home Assistant will raise an error  |
 
@@ -84,7 +85,21 @@ climate:
     humidity: sensor.living_room_humidity
     default_preset: eco
     additional_modes: true
+    setpoints:
+      comfort: 20
+      eco: 17
+      frost_protection: 7.5
   ```
+
+## Radiator setpoints
+
+A pilot wire only sends an order (Comfort, Eco, Frost protection…): the radiator regulates on the temperatures set on the radiator itself, which this integration cannot read. To show them anyway, fill in the optional **Radiator setpoints** section (collapsed by default) with the temperature of each preset.
+
+When at least one setpoint is set:
+- the thermostat shows the setpoint of the active preset as its target temperature (none when off, or when the active preset has no setpoint);
+- setting a temperature switches to the available preset whose setpoint is closest (the warmer one on a tie). Presets without a setpoint are never picked.
+
+The setpoints are informative: they must match what is set on the radiator, and changing them here does not change the radiator.
 
 ## 🤝 Contributing
 
