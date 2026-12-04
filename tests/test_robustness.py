@@ -1,11 +1,14 @@
 """Tests for the climate entity when the select entity misbehaves."""
 import pytest
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import EVENT_HOMEASSISTANT_START, STATE_UNAVAILABLE
+from homeassistant.core import CoreState, State
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import async_mock_service
+from pytest_homeassistant_custom_component.common import (MockConfigEntry,
+                                                          async_mock_service,
+                                                          mock_restore_cache)
 
-from custom_components.pilot_wire_climate.const import DOMAIN
+from custom_components.pilot_wire_climate.const import CONF_PRESET, DOMAIN
 
 SELECT = "select.radiateur"
 CLIMATE = "climate.radiateur"
@@ -29,7 +32,7 @@ async def call(hass, service, **data):
 
 
 async def test_four_order_module_hides_additional_presets(hass):
-    hass.states.async_set(SELECT, "comfort", {"options": FOUR_ORDERS})
+    hass.states.async_set(SELECT, "off", {"options": FOUR_ORDERS})
     select_option = await setup_climate(
         hass, additional_modes=True, default_preset="comfort-1")
 
@@ -50,6 +53,8 @@ async def test_six_order_module(hass):
         "comfort", "comfort_1", "comfort_2", "eco", "away", "none"]
     assert state.attributes["preset_mode"] == "comfort_2"
 
+    hass.states.async_set(SELECT, "off", {"options": SIX_ORDERS})
+    await hass.async_block_till_done()
     await call(hass, "set_hvac_mode", hvac_mode="heat")
     assert select_option[-1].data["option"] == "comfort_-1"
     await call(hass, "set_preset_mode", preset_mode="away")
@@ -96,6 +101,73 @@ async def test_unknown_options_are_ignored(hass):
         "comfort", "eco", "away", "none"]
 
 
+async def test_unavailable_sensors_clear_their_values(hass):
+    hass.states.async_set(SELECT, "comfort", {"options": FOUR_ORDERS})
+    hass.states.async_set("sensor.t", "19.5")
+    hass.states.async_set("sensor.h", "45")
+    hass.states.async_set("sensor.p", "1500")
+    await setup_climate(
+        hass, temperature="sensor.t", humidity="sensor.h", power="sensor.p")
+
+    state = hass.states.get(CLIMATE)
+    assert state.attributes["current_temperature"] == 19.5
+    assert state.attributes["current_humidity"] == 45
+    assert state.attributes["hvac_action"] == "heating"
+
+    for sensor in ("sensor.t", "sensor.h", "sensor.p"):
+        hass.states.async_set(sensor, STATE_UNAVAILABLE)
+    await hass.async_block_till_done()
+    state = hass.states.get(CLIMATE)
+    assert state.attributes["current_temperature"] is None
+    # Home Assistant drops these attributes when they are None
+    assert state.attributes.get("current_humidity") is None
+    assert state.attributes.get("hvac_action") is None
+
+    hass.states.async_set("sensor.p", "0")
+    hass.states.async_set("sensor.t", "unknown")
+    await hass.async_block_till_done()
+    state = hass.states.get(CLIMATE)
+    assert state.attributes["hvac_action"] == "idle"
+    assert state.attributes["current_temperature"] is None
+
+
+def start_listeners(hass):
+    return hass.bus.async_listeners().get(EVENT_HOMEASSISTANT_START, 0)
+
+
+async def test_startup_waits_for_home_assistant(hass):
+    hass.set_state(CoreState.not_running)
+    hass.states.async_set(SELECT, "eco", {"options": FOUR_ORDERS})
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Radiateur", version=1, minor_version=3,
+        options={CONF_PRESET: SELECT})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.async_all("climate")[0].attributes["preset_mode"] is None
+
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_START)
+    await hass.async_block_till_done()
+    assert hass.states.async_all("climate")[0].attributes["preset_mode"] == "eco"
+
+
+async def test_startup_listener_removed_with_entity(hass):
+    hass.set_state(CoreState.not_running)
+    hass.states.async_set(SELECT, "eco", {"options": FOUR_ORDERS})
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Radiateur", version=1, minor_version=3,
+        options={CONF_PRESET: SELECT})
+    entry.add_to_hass(hass)
+    before = start_listeners(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert start_listeners(hass) == before + 1
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert start_listeners(hass) == before
+
+
 async def test_input_select_is_driven(hass):
     assert await async_setup_component(hass, "input_select", {"input_select": {
         "radiateur": {"options": FOUR_ORDERS, "initial": "comfort"}}})
@@ -135,3 +207,81 @@ async def test_temperature_sensor_unit_is_converted(hass, value, unit, expected)
     await setup_climate(hass, temperature="sensor.t")
     assert hass.states.get(CLIMATE).attributes["current_temperature"] \
         == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "action"),
+    [("1.5", "kW", "heating"), ("0.04", "kW", "idle"), ("1500", "W", "heating"),
+     ("40", "W", "idle"), ("40", None, "idle"), ("60", None, "heating")],
+)
+async def test_power_sensor_unit_is_converted(hass, value, unit, action):
+    hass.states.async_set(SELECT, "comfort", {"options": FOUR_ORDERS})
+    attributes = {"unit_of_measurement": unit} if unit else {}
+    hass.states.async_set("sensor.p", value, attributes)
+    # The threshold is in W
+    await setup_climate(hass, power="sensor.p", power_threshold=50)
+    assert hass.states.get(CLIMATE).attributes["hvac_action"] == action
+
+
+async def test_power_threshold_reports_off_when_off(hass):
+    hass.states.async_set(SELECT, "off", {"options": FOUR_ORDERS})
+    hass.states.async_set("sensor.p", "2", {"unit_of_measurement": "W"})
+    await setup_climate(hass, power="sensor.p", power_threshold=5)
+    assert hass.states.get(CLIMATE).attributes["hvac_action"] == "off"
+
+
+async def turn_off_then_on(hass, select_option):
+    """Turn the select off as the module would, then turn the climate on."""
+    hass.states.async_set(SELECT, "off", {"options": FOUR_ORDERS})
+    await hass.async_block_till_done()
+    await call(hass, "turn_on")
+    return select_option[-1].data["option"]
+
+
+async def test_turn_on_uses_default_preset(hass):
+    hass.states.async_set(SELECT, "eco", {"options": FOUR_ORDERS})
+    select_option = await setup_climate(hass)
+    assert await turn_off_then_on(hass, select_option) == "comfort"
+
+
+async def test_turn_on_restores_last_preset(hass):
+    hass.states.async_set(SELECT, "eco", {"options": FOUR_ORDERS})
+    select_option = await setup_climate(hass, restore_last_preset=True)
+    assert await turn_off_then_on(hass, select_option) == "eco"
+
+
+async def test_turn_on_without_last_preset_uses_default(hass):
+    hass.states.async_set(SELECT, "off", {"options": FOUR_ORDERS})
+    select_option = await setup_climate(
+        hass, restore_last_preset=True, default_preset="frost_protection")
+    assert await turn_off_then_on(hass, select_option) == "frost_protection"
+
+
+async def test_last_preset_survives_restart(hass):
+    mock_restore_cache(hass, [State(CLIMATE, "heat", {"preset_mode": "eco"})])
+    hass.states.async_set(SELECT, "off", {"options": FOUR_ORDERS})
+    select_option = await setup_climate(hass, restore_last_preset=True)
+    assert await turn_off_then_on(hass, select_option) == "eco"
+
+
+async def test_restored_off_state_is_ignored(hass):
+    mock_restore_cache(hass, [State(CLIMATE, "off", {"preset_mode": "none"})])
+    hass.states.async_set(SELECT, "off", {"options": FOUR_ORDERS})
+    select_option = await setup_climate(hass, restore_last_preset=True)
+    assert await turn_off_then_on(hass, select_option) == "comfort"
+
+
+@pytest.mark.parametrize("service", ["turn_on", "set_hvac_mode"])
+async def test_turn_on_when_heating_keeps_preset(hass, service):
+    hass.states.async_set(SELECT, "eco", {"options": FOUR_ORDERS})
+    select_option = await setup_climate(hass)
+    data = {"hvac_mode": "heat"} if service == "set_hvac_mode" else {}
+    await call(hass, service, **data)
+    assert select_option == []
+
+
+async def test_turn_off_then_heat_uses_default_preset(hass):
+    hass.states.async_set(SELECT, "off", {"options": FOUR_ORDERS})
+    select_option = await setup_climate(hass)
+    await call(hass, "set_hvac_mode", hvac_mode="heat")
+    assert select_option[-1].data["option"] == "comfort"

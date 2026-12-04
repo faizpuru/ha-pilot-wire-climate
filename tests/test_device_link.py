@@ -151,3 +151,52 @@ async def test_yaml_entity_has_no_device(hass, source, caplog):
     assert entity_id is not None
     assert er.async_get(hass).async_get(entity_id).device_id is None
     assert "without a config entry" not in caplog.text
+
+
+async def test_entity_name_follows_device(hass, source):
+    src_entry, device, _ = source
+    select = er.async_get(hass).async_get_or_create(
+        "select", "mqtt", "0x01_mode", config_entry=src_entry,
+        device_id=device.id, has_entity_name=True,
+    )
+    hass.states.async_set(select.entity_id, "comfort", {"options": OPTIONS})
+    entry = helper_entry(hass, select.entity_id, default_preset="comfort")
+    await setup(hass, entry)
+    state = hass.states.get(climate_entry(hass, entry).entity_id)
+    assert state.name == "Radiateur salon Thermostat"
+
+
+async def test_entity_without_device_is_named_after_entry(hass):
+    hass.states.async_set("input_select.chambre", "comfort", {"options": OPTIONS})
+    entry = helper_entry(hass, "input_select.chambre", default_preset="comfort")
+    await setup(hass, entry)
+    state = hass.states.get(climate_entry(hass, entry).entity_id)
+    assert state.name == "Radiateur salon"
+    assert state.entity_id == "climate.radiateur_salon"
+
+
+async def test_removing_entry_unhides_select(hass, source):
+    _, _, select = source
+    ent_reg = er.async_get(hass)
+    ent_reg.async_update_entity(
+        select.entity_id, hidden_by=er.RegistryEntryHider.INTEGRATION)
+    entry = helper_entry(hass, select.entity_id, default_preset="comfort")
+    await setup(hass, entry)
+
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert ent_reg.async_get(select.entity_id).hidden_by is None
+
+
+async def test_removing_entry_keeps_select_hidden_by_user(hass, source):
+    _, _, select = source
+    ent_reg = er.async_get(hass)
+    ent_reg.async_update_entity(
+        select.entity_id, hidden_by=er.RegistryEntryHider.USER)
+    entry = helper_entry(hass, select.entity_id, default_preset="comfort")
+    await setup(hass, entry)
+
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert ent_reg.async_get(select.entity_id).hidden_by \
+        is er.RegistryEntryHider.USER

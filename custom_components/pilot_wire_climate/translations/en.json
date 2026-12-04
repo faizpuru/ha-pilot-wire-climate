@@ -12,16 +12,35 @@
           "power": "Power Sensor",
           "additional_modes": "Additional Modes",
           "power_threshold": "Power Threshold",
-          "default_preset": "Default preset"
+          "default_preset": "Default preset",
+          "restore_last_preset": "Turn on in the last preset"
         },
         "data_description": {
           "presets": "Select entity used to control the presets.",
           "temperature": "Temperature sensor that reflects the current temperature.",
           "humidity": "Humidity sensor that reflects the current humidity.",
           "power": "Power sensor used to monitor heater activity.",
-          "additional_modes": "Enable additional modes (Comfort -1 \u00b0C and Comfort -2 \u00b0C).",
+          "additional_modes": "Enable additional modes (Comfort -1 °C and Comfort -2 °C).",
           "power_threshold": "Power threshold above which the heater is considered to be heating.",
-          "default_preset": "Default power-on preset"
+          "default_preset": "Default power-on preset",
+          "restore_last_preset": "Turn on in the preset used before turning off, instead of the default preset."
+        },
+        "sections": {
+          "setpoints": {
+            "name": "Radiator setpoints",
+            "description": "Optional. Temperatures set on the radiator itself for each preset. The thermostat then shows the setpoint of the active preset, and setting a temperature switches to the preset whose setpoint is closest. The radiator still does the regulation.",
+            "data": {
+              "comfort": "Comfort",
+              "comfort_1": "Comfort -1 °C",
+              "comfort_2": "Comfort -2 °C",
+              "eco": "Eco",
+              "frost_protection": "Frost protection"
+            },
+            "data_description": {
+              "comfort_1": "Only used with the additional modes.",
+              "comfort_2": "Only used with the additional modes."
+            }
+          }
         }
       }
     }
@@ -36,16 +55,35 @@
           "power": "Power Sensor",
           "additional_modes": "Additional Modes",
           "power_threshold": "Power Threshold",
-          "default_preset": "Default preset"
+          "default_preset": "Default preset",
+          "restore_last_preset": "Turn on in the last preset"
         },
         "data_description": {
           "presets": "Select entity used to control the presets.",
           "temperature": "Temperature sensor that reflects the current temperature.",
           "humidity": "Humidity sensor that reflects the current humidity.",
           "power": "Power sensor used to monitor heater activity.",
-          "additional_modes": "Enable additional modes (Comfort -1 \u00b0C and Comfort -2 \u00b0C).",
+          "additional_modes": "Enable additional modes (Comfort -1 °C and Comfort -2 °C).",
           "power_threshold": "Power threshold above which the heater is considered to be heating.",
-          "default_preset": "Default power-on preset"
+          "default_preset": "Default power-on preset",
+          "restore_last_preset": "Turn on in the preset used before turning off, instead of the default preset."
+        },
+        "sections": {
+          "setpoints": {
+            "name": "Radiator setpoints",
+            "description": "Optional. Temperatures set on the radiator itself for each preset. The thermostat then shows the setpoint of the active preset, and setting a temperature switches to the preset whose setpoint is closest. The radiator still does the regulation.",
+            "data": {
+              "comfort": "Comfort",
+              "comfort_1": "Comfort -1 °C",
+              "comfort_2": "Comfort -2 °C",
+              "eco": "Eco",
+              "frost_protection": "Frost protection"
+            },
+            "data_description": {
+              "comfort_1": "Only used with the additional modes.",
+              "comfort_2": "Only used with the additional modes."
+            }
+          }
         }
       }
     }
@@ -63,11 +101,22 @@
         "state_attributes": {
           "preset_mode": {
             "state": {
-              "comfort_1": "Comfort -1 \u00b0C",
-              "comfort_2": "Comfort -2 \u00b0C"
+              "comfort_1": "Comfort -1 °C",
+              "comfort_2": "Comfort -2 °C"
             }
           }
         }
+      }
+    }
+  },
+  "selector": {
+    "default_preset": {
+      "options": {
+        "comfort": "Comfort",
+        "comfort-1": "Comfort -1 °C",
+        "comfort-2": "Comfort -2 °C",
+        "eco": "Eco",
+        "frost_protection": "Frost protection"
       }
     }
   }

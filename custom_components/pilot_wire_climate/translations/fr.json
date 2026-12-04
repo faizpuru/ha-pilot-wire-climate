@@ -12,16 +12,35 @@
           "power": "Capteur de puissance",
           "additional_modes": "Modes supplémentaires",
           "power_threshold": "Seuil de puissance",
-          "default_preset": "Mode par défaut"
+          "default_preset": "Mode par défaut",
+          "restore_last_preset": "Rallumer sur le dernier mode"
         },
         "data_description": {
           "presets": "Entité de sélection utilisée pour contrôler les modes.",
           "temperature": "Capteur de température reflétant la température actuelle.",
           "humidity": "Capteur d'humidité reflétant l'humidité actuelle.",
           "power": "Capteur de puissance utilisé pour surveiller l'activité du chauffage.",
-          "additional_modes": "Active les modes supplémentaires (Confort -1 \u00b0C et Confort -2 \u00b0C).",
+          "additional_modes": "Active les modes supplémentaires (Confort -1 °C et Confort -2 °C).",
           "power_threshold": "Seuil de puissance à partir duquel le radiateur est considéré en chauffe.",
-          "default_preset": "Mode par défaut à l'allumage"
+          "default_preset": "Mode par défaut à l'allumage",
+          "restore_last_preset": "Rallume sur le mode utilisé avant l'arrêt, plutôt que sur le mode par défaut."
+        },
+        "sections": {
+          "setpoints": {
+            "name": "Consignes du radiateur",
+            "description": "Facultatif. Températures réglées sur le radiateur lui-même pour chaque mode. Le thermostat affiche alors la consigne du mode actif, et régler une température bascule sur le mode dont la consigne est la plus proche. C'est toujours le radiateur qui régule.",
+            "data": {
+              "comfort": "Confort",
+              "comfort_1": "Confort -1 °C",
+              "comfort_2": "Confort -2 °C",
+              "eco": "Éco",
+              "frost_protection": "Hors-gel"
+            },
+            "data_description": {
+              "comfort_1": "Utilisé uniquement avec les modes supplémentaires.",
+              "comfort_2": "Utilisé uniquement avec les modes supplémentaires."
+            }
+          }
         }
       }
     }
@@ -36,16 +55,35 @@
           "power": "Capteur de puissance",
           "additional_modes": "Modes supplémentaires",
           "power_threshold": "Seuil de puissance",
-          "default_preset": "Mode par défaut"
+          "default_preset": "Mode par défaut",
+          "restore_last_preset": "Rallumer sur le dernier mode"
         },
         "data_description": {
           "presets": "Entité de sélection utilisée pour contrôler les modes.",
           "temperature": "Capteur de température reflétant la température actuelle.",
           "humidity": "Capteur d'humidité reflétant l'humidité actuelle.",
           "power": "Capteur de puissance utilisé pour surveiller l'activité du chauffage.",
-          "additional_modes": "Active les modes supplémentaires (Confort -1 \u00b0C et Confort -2 \u00b0C).",
+          "additional_modes": "Active les modes supplémentaires (Confort -1 °C et Confort -2 °C).",
           "power_threshold": "Seuil de puissance à partir duquel le radiateur est considéré en chauffe.",
-          "default_preset": "Mode par défaut à l'allumage"
+          "default_preset": "Mode par défaut à l'allumage",
+          "restore_last_preset": "Rallume sur le mode utilisé avant l'arrêt, plutôt que sur le mode par défaut."
+        },
+        "sections": {
+          "setpoints": {
+            "name": "Consignes du radiateur",
+            "description": "Facultatif. Températures réglées sur le radiateur lui-même pour chaque mode. Le thermostat affiche alors la consigne du mode actif, et régler une température bascule sur le mode dont la consigne est la plus proche. C'est toujours le radiateur qui régule.",
+            "data": {
+              "comfort": "Confort",
+              "comfort_1": "Confort -1 °C",
+              "comfort_2": "Confort -2 °C",
+              "eco": "Éco",
+              "frost_protection": "Hors-gel"
+            },
+            "data_description": {
+              "comfort_1": "Utilisé uniquement avec les modes supplémentaires.",
+              "comfort_2": "Utilisé uniquement avec les modes supplémentaires."
+            }
+          }
         }
       }
     }
@@ -63,11 +101,22 @@
         "state_attributes": {
           "preset_mode": {
             "state": {
-              "comfort_1": "Confort -1 \u00b0C",
-              "comfort_2": "Confort -2 \u00b0C"
+              "comfort_1": "Confort -1 °C",
+              "comfort_2": "Confort -2 °C"
             }
           }
         }
+      }
+    }
+  },
+  "selector": {
+    "default_preset": {
+      "options": {
+        "comfort": "Confort",
+        "comfort-1": "Confort -1 °C",
+        "comfort-2": "Confort -2 °C",
+        "eco": "Éco",
+        "frost_protection": "Hors-gel"
       }
     }
   }
