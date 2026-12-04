@@ -45,6 +45,11 @@ from .const import (CONF_ADDITIONAL_MODES,
 
 _LOGGER = logging.getLogger(__name__)
 
+# Recent Home Assistant versions deprecate temperature_unit/current_temperature
+# (removed in 2027.11) in favor of native_temperature_unit/
+# native_current_temperature. Keep the legacy names for older versions.
+_HAS_NATIVE_TEMPERATURE = hasattr(ClimateEntity, "native_current_temperature")
+
 PRESET_VALUES = {
     PRESET_COMFORT: VALUE_COMFORT,
     PRESET_COMFORT_1: VALUE_COMFORT_1,
@@ -309,15 +314,27 @@ class PilotWireClimate(ClimateEntity):
         """Return the power above which the heater is heating."""
         return 0 if self._power_threshold is None else self._power_threshold
 
-    @property
-    def temperature_unit(self) -> str:
-        """Return the unit of measurement."""
-        return UnitOfTemperature.CELSIUS
+    if _HAS_NATIVE_TEMPERATURE:
+        @property
+        def native_temperature_unit(self) -> str:
+            """Return the unit of measurement."""
+            return UnitOfTemperature.CELSIUS
 
-    @property
-    def current_temperature(self) -> float | None:
-        """Return the sensor temperature."""
-        return self._cur_temperature
+        @property
+        def native_current_temperature(self) -> float | None:
+            """Return the sensor temperature."""
+            return self._cur_temperature
+    else:
+        # Home Assistant versions before the native_* temperature API
+        @property
+        def temperature_unit(self) -> str:
+            """Return the unit of measurement."""
+            return UnitOfTemperature.CELSIUS
+
+        @property
+        def current_temperature(self) -> float | None:
+            """Return the sensor temperature."""
+            return self._cur_temperature
 
     @property
     def current_humidity(self) -> float | None:
