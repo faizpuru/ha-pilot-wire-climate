@@ -1,6 +1,10 @@
 {
   "domain": "pilot_wire_climate",
   "name": "Pilot wire climate",
+  "categories": [
+    "climate.thermostats_heating",
+    "helpers"
+  ],
   "codeowners": [
     "@faizpuru"
   ],
